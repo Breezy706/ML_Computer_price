@@ -1,0 +1,85 @@
+import streamlit as st
+import pickle
+import numpy as np
+import base64
+
+# ---------------------------
+# Load trained objects
+# ---------------------------
+model = pickle.load(open('finalized_model.sav', 'rb'))
+sc = pickle.load(open('scaler.sav', 'rb'))
+encoders = pickle.load(open('label_encoders.sav', 'rb'))  # One encoder per column
+
+# ---------------------------
+# Streamlit App Title
+# ---------------------------
+st.set_page_config(page_title="TechNova Laptops", layout="centered")
+st.title("💻 Laptop Price Prediction App")
+st.write("Select laptop specifications below to predict its price.")
+
+# ---------------------------
+# User Inputs (Dropdowns for all categorical)
+# ---------------------------
+Company = st.selectbox("Company", encoders['Company'].classes_)
+Product = st.selectbox("Product Name", encoders['Product'].classes_)
+TypeName = st.selectbox("Type", encoders['TypeName'].classes_)
+Screen = st.selectbox("Screen Resolution", encoders['Screen'].classes_)
+Touchscreen = st.selectbox("Touchscreen", encoders['Touchscreen'].classes_)
+CPU_company = st.selectbox("CPU Manufacturer", encoders['CPU_company'].classes_)
+CPU_model = st.selectbox("CPU Model", encoders['CPU_model'].classes_)
+PrimaryStorageType = st.selectbox("Primary Storage Type", encoders['PrimaryStorageType'].classes_)
+SecondaryStorageType = st.selectbox("Secondary Storage Type", encoders['SecondaryStorageType'].classes_)
+GPU_company = st.selectbox("GPU Manufacturer", encoders['GPU_company'].classes_)
+GPU_model = st.selectbox("GPU Model", encoders['GPU_model'].classes_)
+
+# Numerical columns
+Ram = st.number_input("RAM (GB)", min_value=2, max_value=64, step=2)
+CPU_freq = st.number_input("CPU Frequency (GHz)", min_value=1.0, max_value=5.0, step=0.1)
+PrimaryStorage = st.number_input("Primary Storage (GB)", min_value=128, max_value=2048, step=128)
+SecondaryStorage = st.number_input("Secondary Storage (GB)", min_value=0, max_value=2048, step=128)
+
+# ---------------------------
+# Predict Button
+# ---------------------------
+if st.button("Predict Price"):
+
+    # Build input dictionary
+    user_input = {
+        "Company": Company,
+        "Product": Product,
+        "TypeName": TypeName,
+        "Ram": Ram,
+        "Screen": Screen,
+        "Touchscreen": Touchscreen,
+        "CPU_company": CPU_company,
+        "CPU_freq": CPU_freq,
+        "CPU_model": CPU_model,
+        "PrimaryStorage": PrimaryStorage,
+        "SecondaryStorage": SecondaryStorage,
+        "PrimaryStorageType": PrimaryStorageType,
+        "SecondaryStorageType": SecondaryStorageType,
+        "GPU_company": GPU_company,
+        "GPU_model": GPU_model
+    }
+
+    # Encode categorical columns using saved encoders
+    input_list = []
+    for col in ['Company','Product','TypeName','Ram','Screen','Touchscreen',
+                'CPU_company','CPU_freq','CPU_model','PrimaryStorage',
+                'SecondaryStorage','PrimaryStorageType','SecondaryStorageType',
+                'GPU_company','GPU_model']:
+        if col in encoders:  # Categorical
+            val = encoders[col].transform([user_input[col]])[0]
+        else:  # Numeric
+            val = user_input[col]
+        input_list.append(val)
+
+    # Convert to numpy array and reshape
+    input_array = np.array(input_list).reshape(1, -1)
+
+    # Scale input
+    input_scaled = sc.transform(input_array)
+
+    # Predict
+    predicted_price = model.predict(input_scaled)
+    st.success(f"💰 Predicted Laptop Price: {predicted_price[0]:,.0f} Tsh")
